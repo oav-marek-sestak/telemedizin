@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ärzte-Belegungsplaner · Telemedizin</title>
+<style>
+  :root{
+    --bg:#F5F8F7; --panel:#FFF; --ink:#122B26; --ink-soft:#4A6560;
+    --line:#DCE7E4; --petrol:#0E7C66; --petrol-dark:#0A5A4B;
+    --coral:#E4572E; --amber:#E8A13B; --slot:#EAF3F0; --ok:#2E7D4F;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:'Avenir Next','Segoe UI',system-ui,sans-serif;padding:24px 16px}
+  .wrap{max-width:1180px;margin:0 auto}
+  .eyebrow{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--petrol);margin-bottom:4px}
+  h1{font-size:26px;font-weight:800;margin:0;letter-spacing:-.01em}
+  .sub{font-size:13px;color:var(--ink-soft);margin:6px 0 0;max-width:640px}
+  .layout{display:flex;gap:16px;flex-wrap:wrap;align-items:stretch;margin-top:20px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+  .controls{flex:0 1 280px;min-width:240px}
+  .scenarios{display:flex;gap:16px;flex-wrap:wrap;flex:1 1 620px;min-width:0}
+  .scenario{flex:1 1 380px;min-width:0}
+  .sec-label{font-size:12px;font-weight:700;color:var(--ink-soft);text-transform:uppercase;letter-spacing:.05em;margin-bottom:14px}
+  .slider-row{margin-bottom:18px}
+  .slider-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+  .slider-head .lbl{font-size:13px;font-weight:600}
+  .slider-head .val{font-size:15px;font-weight:700;color:var(--petrol-dark);font-variant-numeric:tabular-nums}
+  .slider-head .val small{font-size:11px;font-weight:500;color:var(--ink-soft)}
+  input[type=range]{width:100%;accent-color:var(--petrol);cursor:pointer}
+  .hint{font-size:11px;color:var(--ink-soft);margin-top:3px}
+  .btnrow{display:flex;gap:6px;margin-top:6px}
+  .btnrow button{flex:1;padding:7px 0;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;border:1.5px solid var(--line);background:#FFF;color:var(--ink-soft)}
+  .btnrow button.active{border-color:var(--petrol);background:var(--petrol);color:#FFF}
+  .sc-title{font-size:16px;font-weight:800}
+  .sc-sub{font-size:12px;color:var(--ink-soft);margin-bottom:12px}
+  .banner{border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:13px;font-weight:600}
+  .banner.alert{background:#FDF0EB;border:1.5px solid var(--coral);color:#8A2E12}
+  .banner.ok{background:#EDF7F0;border:1.5px solid var(--ok);color:#1D5637}
+  .banner.warn{background:#FDF6E9;border:1.5px solid var(--amber);color:#7A5410}
+  .kpis{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
+  .kpi{background:var(--slot);border:1px solid var(--line);border-radius:10px;padding:10px 12px;flex:1 1 0;min-width:0}
+  .kpi.alert{background:#FDF0EB;border-color:#F0C4B3}
+  .kpi.good{background:#EDF7F0;border-color:#C4E0CE}
+  .kpi .k{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-soft);font-weight:600}
+  .kpi .v{font-size:22px;font-weight:800;color:var(--petrol-dark);line-height:1.15;font-variant-numeric:tabular-nums}
+  .kpi.alert .v{color:var(--coral)}
+  .kpi.good .v{color:var(--ok)}
+  .kpi .s{font-size:11px;color:var(--ink-soft);margin-top:1px}
+  .bars{display:flex;gap:10px;align-items:flex-end;height:110px;position:relative}
+  .barcol{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px}
+  .barcol .n{font-size:12px;font-weight:700}
+  .barcol .n.over{color:var(--coral)}
+  .bar{width:100%;min-height:3px;background:var(--petrol);border-radius:5px 5px 0 0;transition:height .25s ease}
+  .bar.over{background:var(--coral)}
+  .barcol .h{font-size:10px;color:var(--ink-soft)}
+  .capline{position:absolute;left:0;right:0;border-top:2px dashed var(--amber);pointer-events:none}
+  .capline span{position:absolute;right:0;top:-16px;font-size:10px;color:#A87516;background:#FDF6E9;padding:1px 6px;border-radius:4px;font-weight:600}
+  .tl-row{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+  .tl-name{width:46px;font-size:11px;font-weight:700;color:var(--ink-soft);text-align:right;flex-shrink:0}
+  .tl-track{position:relative;flex:1;height:26px;background:var(--slot);border-radius:6px;overflow:hidden;border:1px solid var(--line)}
+  .tl-grid{position:absolute;top:0;bottom:0;width:1px;background:var(--line)}
+  .tl-block{position:absolute;top:3px;bottom:3px;border-radius:4px;opacity:.92}
+  .tl-block.wait{outline:2px solid var(--coral);outline-offset:-2px}
+  .tl-axis{display:flex;gap:8px;margin-left:54px;font-size:10px;color:var(--ink-soft);justify-content:space-between}
+  .legend{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px;margin-left:54px}
+  .legend span{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--ink-soft)}
+  .sw{width:10px;height:10px;border-radius:3px;display:inline-block}
+  .totals{margin-top:16px}
+  .totals-head{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+  .totals-title{font-size:16px;font-weight:800}
+  .totals-sub{font-size:12px;color:var(--ink-soft)}
+  .grand .k{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-soft);font-weight:600;text-align:right}
+  .grand .v{font-size:30px;font-weight:800;color:var(--petrol-dark);text-align:right;font-variant-numeric:tabular-nums}
+  .grand .s{font-size:11px;color:var(--ink-soft);text-align:right}
+  table{border-collapse:collapse;width:100%;min-width:560px}
+  th{text-align:left;padding:6px 10px;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#FFF;background:var(--petrol-dark);font-weight:700}
+  th:last-child{text-align:right}
+  td{padding:7px 10px;font-size:13px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+  tr:nth-child(even) td{background:#FAFCFB}
+  tr.total td{background:#EDF3F1;font-weight:800}
+  td.num{text-align:right;font-weight:700}
+  .tablewrap{overflow-x:auto}
+  footer{margin-top:18px;font-size:11.5px;color:var(--ink-soft);line-height:1.6;max-width:900px}
+  footer strong{color:var(--ink)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Telemedizin-Projekt · Kapazitätsplanung</div>
+    <h1>Ärzte-Belegungsplaner</h1>
+    <p class="sub">Fixer Ärztepool über alle parallel laufenden Apotheken. Die App zeigt, was mit dem vorhandenen Personal passiert – sie stockt nicht automatisch auf.</p>
+  </header>
+
+  <div class="layout">
+    <div class="panel controls">
+      <div class="sec-label">Parameter</div>
+      <div class="slider-row">
+        <div class="slider-head"><span class="lbl">Ärzte im Pool (fix)</span></div>
+        <div class="btnrow">
+          <button id="pool-1" onclick="setPool(1)">1</button>
+          <button id="pool-2" class="active" onclick="setPool(2)">2</button>
+          <button id="pool-3" onclick="setPool(3)">3</button>
+        </div>
+        <div class="hint">App prüft, wie viele davon Standby bleiben können</div>
+      </div>
+      <div id="sliders"></div>
+      <div class="slider-row">
+        <div class="slider-head"><span class="lbl">Zeitfenster</span></div>
+        <div class="btnrow">
+          <button id="btn-fr" class="active" onclick="setDay('fr')">Fr 14–18</button>
+          <button id="btn-sa" onclick="setDay('sa')">Sa 8–12</button>
+        </div>
+      </div>
+    </div>
+    <div class="scenarios">
+      <div class="panel scenario" id="sc-uniform"></div>
+      <div class="panel scenario" id="sc-peak"></div>
+    </div>
+  </div>
+
+  <div class="panel totals" id="totals"></div>
+
+  <footer>
+    <strong>Modellannahmen:</strong> Fixer Ärztepool – die App plant nie mehr Ärzte ein als eingestellt.
+    Eine Konsultation muss im 4h-Fenster beginnen; läuft die letzte etwas über das Fensterende hinaus, wird der Überzieher ausgewiesen.
+    „Nicht versorgbar" ist ein Patient nur, wenn er wegen Warteschlange erst nach Fensterende an die Reihe käme.
+    Zuteilung standortunabhängig an den frühesten freien Arzt, Ankünfte innerhalb jeder Stunde gleichmäßig verteilt (deterministisch).
+    Der 15-Min.-Gesamtprozess bindet den Arzt nur für Konsultation + Doku-Puffer; die Administration läuft in der Apotheke parallel.
+    Die Projekt-Hochrechnung ist eine reine Mengenkalkulation (Patienten × Apotheken × Tage) ohne Kapazitätsprüfung je Einzeltag.
+  </footer>
+</div>
+
+<script>
+const HOURS = 4;
+const PHARM_COLORS = ["#0E7C66","#3E5FA8","#C2703D","#8A4F9E","#B0374F","#2E8C9E","#6B7F3A","#A85D8A","#4E6E58","#946B2D"];
+
+const state = { pharmacies:5, patients:8, consultMin:8, docBufferMin:2, maxWait:15, peakShare:40, day:"fr", pool:2, preMarketing:2 };
+
+const SLIDERS = [
+  {key:"pharmacies", label:"Parallel laufende Apotheken", min:1, max:10, step:1, unit:""},
+  {key:"patients", label:"Patienten pro Tag & Apotheke", min:1, max:15, step:1, unit:"", hint:()=>`= ${state.pharmacies*state.patients} Patienten gesamt im Zeitfenster`},
+  {key:"consultMin", label:"Arztkonsultation", min:5, max:15, step:1, unit:"Min."},
+  {key:"docBufferMin", label:"Doku-Puffer je Konsultation", min:0, max:6, step:1, unit:"Min.", hint:()=>"Arzt gebunden, aber ohne Patient"},
+  {key:"maxWait", label:"Akzeptierte max. Wartezeit", min:5, max:40, step:5, unit:"Min.", hint:()=>"Maßstab für den Standby-Hinweis"},
+  {key:"peakShare", label:"Peak-Anteil in Stunde 1", min:30, max:60, step:5, unit:"%", hint:()=>"Nur für das Peak-Szenario rechts"},
+];
+
+function fmtMin(m){ return m < 1 ? "0 Min." : Math.round(m) + " Min."; }
+function fmtNum(n){ return n.toLocaleString("de-AT"); }
+
+// Regel (v3): Konsultation muss im Fenster BEGINNEN. Kleine Überzieher am Ende
+// gelten als versorgt und werden ausgewiesen. Unversorgt = Start erst nach Fensterende.
+function simulate(weights, doctors){
+  const total = state.pharmacies * state.patients;
+  const perHour = weights.map(w => Math.floor(total*w));
+  let rest = total - perHour.reduce((a,b)=>a+b,0);
+  const order = weights.map((w,i)=>[w,i]).sort((a,b)=>b[0]-a[0]);
+  for(let k=0; rest>0; k=(k+1)%order.length){ perHour[order[k][1]]++; rest--; }
+
+  const arrivals = [];
+  let pi = 0;
+  for(let h=0; h<HOURS; h++){
+    const n = perHour[h];
+    for(let i=0;i<n;i++){ arrivals.push({t:h*60+((i+0.5)*60)/n, pharmacy:pi%state.pharmacies}); pi++; }
+  }
+  arrivals.sort((a,b)=>a.t-b.t);
+
+  const service = state.consultMin + state.docBufferMin;
+  const windowEnd = HOURS*60;
+  const freeAt = new Array(doctors).fill(0);
+  const blocks = [];
+  let maxWait=0, sumWait=0, waited=0, served=0, unserved=0, lastFinish=0;
+  for(const a of arrivals){
+    let best=0;
+    for(let d=1;d<doctors;d++) if(freeAt[d]<freeAt[best]) best=d;
+    const start = Math.max(a.t, freeAt[best]);
+    if(start >= windowEnd){ unserved++; continue; }
+    const wait = start - a.t;
+    if(wait>0.01) waited++;
+    maxWait = Math.max(maxWait, wait); sumWait += wait;
+    freeAt[best] = start + service;
+    lastFinish = Math.max(lastFinish, start + service);
+    blocks.push({doc:best, start, dur:service, pharmacy:a.pharmacy, wait});
+    served++;
+  }
+  return {
+    perHour, blocks, doctors, total, served, unserved, maxWait, waited,
+    avgWait: served ? sumWait/served : 0,
+    overrun: Math.max(0, lastFinish - windowEnd),
+    utilization: doctors ? (served*service)/(doctors*windowEnd) : 0,
+    busyMin: served*service, service,
+  };
+}
+
+function timeLabel(min){
+  const base = state.day==="fr" ? 14 : 8;
+  const h = base + Math.floor(min/60), m = Math.round(min%60);
+  return h + ":" + String(m).padStart(2,"0");
+}
+function hourLabel(i){
+  const base = state.day==="fr" ? 14 : 8;
+  return (base+i) + "–" + (base+i+1);
+}
+function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;"); }
+
+function banner(results){
+  const r = results[state.pool-1];
+  let minSufficient = null;
+  for(let d=1; d<=state.pool; d++){
+    const s = results[d-1];
+    if(s.unserved===0 && s.maxWait <= state.maxWait){ minSufficient = d; break; }
+  }
+  if(r.unserved > 0){
+    return `<div class="banner alert">⚠ Überlast: ${r.unserved} von ${r.total} Patienten kommen erst nach Fensterende dran – selbst mit ${state.pool===1?"dem einen Arzt":"allen "+state.pool+" Ärzten"}. Nachfrage senken, Fenster verlängern oder Pool erweitern.</div>`;
+  }
+  if(minSufficient !== null && minSufficient < state.pool){
+    const standby = state.pool - minSufficient;
+    const s = results[minSufficient-1];
+    return `<div class="banner ok">✓ ${minSufficient} ${minSufficient===1?"Arzt genügt":"Ärzte genügen"} (max. Wartezeit dann ${fmtMin(s.maxWait)}) – ${standby} ${standby===1?"Arzt kann":"Ärzte können"} auf Standby bleiben. Kostenersparnis möglich.</div>`;
+  }
+  if(minSufficient === state.pool && state.pool > 1){
+    const rLess = results[state.pool-2];
+    const reason = rLess.unserved>0 ? `kämen ${rLess.unserved} Patienten nicht mehr dran` : `stiege die max. Wartezeit auf ${fmtMin(rLess.maxWait)}`;
+    return `<div class="banner warn">Alle ${state.pool} Ärzte müssen aktiv sein – mit einem weniger ${reason}.</div>`;
+  }
+  const over = r.overrun > 0.5 ? ` (letzte Konsultation läuft ${fmtMin(r.overrun)} über das Fensterende)` : "";
+  return `<div class="banner ok">✓ Alle ${r.total} Patienten werden im Zeitfenster versorgt${over}.</div>`;
+}
+
+function renderScenario(el, title, subtitle, weights){
+  const results = [1,2,3].map(d => simulate(weights, d));
+  const r = results[state.pool-1];
+  const capPerHour = (60/r.service) * state.pool;
+  const maxVal = Math.max(capPerHour, ...r.perHour) || 1;
+  const capPct = (capPerHour/maxVal)*80;
+
+  let bars = "";
+  r.perHour.forEach((n,i)=>{
+    const over = n > capPerHour;
+    bars += `<div class="barcol">
+      <span class="n${over?' over':''}">${n}</span>
+      <div class="bar${over?' over':''}" style="height:${(n/maxVal)*80}px"></div>
+      <span class="h">${hourLabel(i)}</span></div>`;
+  });
+
+  let tl = "";
+  const winTotal = HOURS*60;
+  for(let d=0; d<state.pool; d++){
+    let blocksHtml = "";
+    for(let h=1;h<HOURS;h++) blocksHtml += `<div class="tl-grid" style="left:${(h/HOURS)*100}%"></div>`;
+    r.blocks.filter(b=>b.doc===d).forEach(b=>{
+      const visDur = Math.min(b.dur, winTotal - b.start);
+      blocksHtml += `<div class="tl-block${b.wait>10?' wait':''}" style="left:${(b.start/winTotal)*100}%;width:${(visDur/winTotal)*100}%;background:${PHARM_COLORS[b.pharmacy%10]}" title="Apotheke ${b.pharmacy+1} · Start ${timeLabel(b.start)} · Wartezeit ${fmtMin(b.wait)}"></div>`;
+    });
+    tl += `<div class="tl-row"><div class="tl-name">Arzt ${String.fromCharCode(65+d)}</div><div class="tl-track">${blocksHtml}</div></div>`;
+  }
+  let axis = "";
+  for(let i=0;i<=HOURS;i++) axis += `<span>${timeLabel(i*60)}</span>`;
+  let legend = "";
+  for(let p=0;p<state.pharmacies;p++) legend += `<span><span class="sw" style="background:${PHARM_COLORS[p%10]}"></span>Apo ${p+1}</span>`;
+  legend += `<span><span class="sw" style="border:2px solid var(--coral)"></span>Wartezeit &gt; 10 Min.</span>`;
+
+  const servedSub = r.overrun > 0.5 ? `läuft ${fmtMin(r.overrun)} über Ende` : "Patienten im Fenster";
+
+  el.innerHTML = `
+    <div class="sc-title">${esc(title)}</div>
+    <div class="sc-sub">${esc(subtitle)}</div>
+    ${banner(results)}
+    <div class="kpis">
+      <div class="kpi${r.unserved>0?' alert':' good'}"><div class="k">Versorgt</div><div class="v">${r.served}/${r.total}</div><div class="s">${servedSub}</div></div>
+      <div class="kpi${r.utilization>0.9?' alert':''}"><div class="k">Auslastung</div><div class="v">${Math.round(r.utilization*100)} %</div><div class="s">${Math.round(r.busyMin)} Min. Arztzeit</div></div>
+      <div class="kpi${r.maxWait>state.maxWait?' alert':''}"><div class="k">Max. Wartezeit</div><div class="v">${fmtMin(r.maxWait)}</div><div class="s">Ø ${fmtMin(r.avgWait)} · ${r.waited} Pat. warten</div></div>
+    </div>
+    <div class="sec-label" style="margin-bottom:6px">Nachfrage pro Stunde</div>
+    <div class="bars">${bars}<div class="capline" style="bottom:${capPct+22}px"><span>Kapazität ${Math.floor(capPerHour*10)/10} Pat./Std.</span></div></div>
+    <div class="sec-label" style="margin:14px 0 8px">Belegungsplan (${state.pool} ${state.pool===1?"Arzt":"Ärzte"})</div>
+    ${tl}
+    <div class="tl-axis">${axis}</div>
+    <div class="legend">${legend}</div>`;
+}
+
+function renderTotals(){
+  const DAYS = 2; // Fr + Sa
+  const phases = [
+    {name:"1a – kein Marketing", weeks:4.5, pharmacies:2, patients:state.preMarketing},
+    {name:"1b – mit Marketing", weeks:4.5, pharmacies:2, patients:state.patients},
+    {name:"2", weeks:6, pharmacies:5, patients:state.patients},
+    {name:"3", weeks:6, pharmacies:5, patients:state.patients},
+  ];
+  const rows = phases.map(p => ({...p, total: Math.round(p.patients*p.pharmacies*DAYS*p.weeks)}));
+  const grand = rows.reduce((a,r)=>a+r.total,0);
+  const docHours = Math.round(grand * state.consultMin / 60);
+
+  let body = rows.map(r => `<tr>
+    <td>${r.name}</td><td>${r.weeks}</td><td>${r.pharmacies}</td><td>${r.patients}</td>
+    <td class="num">${fmtNum(r.total)}</td></tr>`).join("");
+  body += `<tr class="total"><td>Gesamt (~21 Wochen)</td><td>21</td><td>–</td><td>–</td><td class="num" style="color:var(--petrol-dark)">${fmtNum(grand)}</td></tr>`;
+
+  document.getElementById("totals").innerHTML = `
+    <div class="totals-head">
+      <div>
+        <div class="totals-title">Projekt-Hochrechnung: Konsultationen gesamt</div>
+        <div class="totals-sub">Marketing-Phasen (1b, 2, 3) folgen dem Regler „Patienten pro Tag &amp; Apotheke" oben · 2 Telemedizin-Tage/Woche (Fr + Sa)</div>
+      </div>
+      <div class="grand">
+        <div class="k">Gesamtes Projekt</div>
+        <div class="v">${fmtNum(grand)}</div>
+        <div class="s">Konsultationen ≈ ${fmtNum(docHours)} Std. reine Arztzeit</div>
+      </div>
+    </div>
+    <div class="slider-row" style="max-width:340px">
+      <div class="slider-head"><span class="lbl">Patienten/Tag/Apotheke in Phase 1a (ohne Marketing)</span>
+      <span class="val">${state.preMarketing}</span></div>
+      <input type="range" min="1" max="5" step="1" value="${state.preMarketing}"
+        oninput="state.preMarketing=Number(this.value);render()" aria-label="Patienten Phase 1a">
+      <div class="hint">Nur die Startphase vor dem Marketing-Hochfahren</div>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Phase</th><th>Wochen</th><th>Apotheken</th><th>Pat./Tag/Apo</th><th>Konsultationen</th></tr></thead>
+        <tbody>${body}</tbody>
+      </table>
+    </div>`;
+}
+
+function renderSliders(){
+  const c = document.getElementById("sliders");
+  c.innerHTML = SLIDERS.map(s=>{
+    const v = state[s.key];
+    return `<div class="slider-row">
+      <div class="slider-head"><span class="lbl">${s.label}</span>
+      <span class="val">${v}${s.unit?` <small>${s.unit}</small>`:""}</span></div>
+      <input type="range" min="${s.min}" max="${s.max}" step="${s.step}" value="${v}"
+        oninput="state['${s.key}']=Number(this.value);render()" aria-label="${s.label}">
+      ${s.hint?`<div class="hint">${s.hint()}</div>`:""}
+    </div>`;
+  }).join("");
+}
+
+function setDay(d){
+  state.day = d;
+  document.getElementById("btn-fr").classList.toggle("active", d==="fr");
+  document.getElementById("btn-sa").classList.toggle("active", d==="sa");
+  render();
+}
+function setPool(n){
+  state.pool = n;
+  [1,2,3].forEach(k => document.getElementById("pool-"+k).classList.toggle("active", n===k));
+  render();
+}
+
+function render(){
+  renderSliders();
+  const p = state.peakShare/100, rest = 1-p;
+  renderScenario(document.getElementById("sc-uniform"), "Gleichverteilt",
+    "Nachfrage verteilt sich gleichmäßig über alle 4 Stunden (25 % je Stunde)",
+    [0.25,0.25,0.25,0.25]);
+  renderScenario(document.getElementById("sc-peak"), "Peak-Zeiten",
+    `Ansturm zu Beginn: ${state.peakShare} % der Patienten in Stunde 1, danach abflachend`,
+    [p, rest*0.45, rest*0.33, rest*0.22]);
+  renderTotals();
+}
+
+render();
+</script>
+</body>
+</html>
