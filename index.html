@@ -73,7 +73,7 @@
   .grand .k{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-soft);font-weight:600;text-align:right}
   .grand .v{font-size:30px;font-weight:800;color:var(--petrol-dark);text-align:right;font-variant-numeric:tabular-nums}
   .grand .s{font-size:11px;color:var(--ink-soft);text-align:right}
-  table{border-collapse:collapse;width:100%;min-width:560px}
+  table{border-collapse:collapse;width:100%;min-width:720px}
   th{text-align:left;padding:6px 10px;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#FFF;background:var(--petrol-dark);font-weight:700}
   th:last-child{text-align:right}
   td{padding:7px 10px;font-size:13px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
@@ -128,7 +128,7 @@
     „Nicht versorgbar" ist ein Patient nur, wenn er wegen Warteschlange erst nach Fensterende an die Reihe käme.
     Zuteilung standortunabhängig an den frühesten freien Arzt, Ankünfte innerhalb jeder Stunde gleichmäßig verteilt (deterministisch).
     Der 15-Min.-Gesamtprozess bindet den Arzt nur für Konsultation + Doku-Puffer; die Administration läuft in der Apotheke parallel.
-    Die Projekt-Hochrechnung ist eine reine Mengenkalkulation (Patienten × Apotheken × Tage) ohne Kapazitätsprüfung je Einzeltag.
+    Die Projekt-Hochrechnung ist eine reine Mengenkalkulation (Patienten × Apotheken × Tage) mit eigenen Reglern je Phase, ohne Kapazitätsprüfung je Einzeltag.
   </footer>
 </div>
 
@@ -136,7 +136,8 @@
 const HOURS = 4;
 const PHARM_COLORS = ["#0E7C66","#3E5FA8","#C2703D","#8A4F9E","#B0374F","#2E8C9E","#6B7F3A","#A85D8A","#4E6E58","#946B2D"];
 
-const state = { pharmacies:5, patients:8, consultMin:8, docBufferMin:2, maxWait:15, peakShare:40, day:"fr", pool:2, preMarketing:2 };
+const state = { pharmacies:5, patients:8, consultMin:8, docBufferMin:2, maxWait:15, peakShare:40, day:"fr", pool:2,
+  phase:{ p1a:2, p1b:8, p2:8, p3:8 } };
 
 const SLIDERS = [
   {key:"pharmacies", label:"Parallel laufende Apotheken", min:1, max:10, step:1, unit:""},
@@ -281,47 +282,67 @@ function renderScenario(el, title, subtitle, weights){
     <div class="legend">${legend}</div>`;
 }
 
+const PHASE_META = [
+  {key:"p1a", name:"1a – kein Marketing", period:"Mitte Nov – Mitte Dez", weeks:4.5, pharmacies:2, max:5},
+  {key:"p1b", name:"1b – mit Marketing", period:"Mitte Dez – Mitte Jan", weeks:4.5, pharmacies:2, max:15},
+  {key:"p2", name:"2", period:"Mitte Jan – Ende Feb", weeks:6, pharmacies:5, max:15},
+  {key:"p3", name:"3", period:"Ende Feb – Mitte Apr", weeks:6, pharmacies:5, max:15},
+];
+
+function syncPhases(){
+  state.phase.p1b = state.patients;
+  state.phase.p2 = state.patients;
+  state.phase.p3 = state.patients;
+  render();
+}
+
 function renderTotals(){
   const DAYS = 2; // Fr + Sa
-  const phases = [
-    {name:"1a – kein Marketing", weeks:4.5, pharmacies:2, patients:state.preMarketing},
-    {name:"1b – mit Marketing", weeks:4.5, pharmacies:2, patients:state.patients},
-    {name:"2", weeks:6, pharmacies:5, patients:state.patients},
-    {name:"3", weeks:6, pharmacies:5, patients:state.patients},
-  ];
-  const rows = phases.map(p => ({...p, total: Math.round(p.patients*p.pharmacies*DAYS*p.weeks)}));
+  const rows = PHASE_META.map(p => {
+    const patients = state.phase[p.key];
+    return {...p, patients, total: Math.round(patients*p.pharmacies*DAYS*p.weeks)};
+  });
   const grand = rows.reduce((a,r)=>a+r.total,0);
   const docHours = Math.round(grand * state.consultMin / 60);
 
   let body = rows.map(r => `<tr>
-    <td>${r.name}</td><td>${r.weeks}</td><td>${r.pharmacies}</td><td>${r.patients}</td>
+    <td style="font-weight:600">${r.name}</td>
+    <td style="color:var(--ink-soft)">${r.period}</td>
+    <td>${r.weeks}</td><td>${r.pharmacies}</td>
+    <td>
+      <div style="display:flex;align-items:center;gap:10px">
+        <input type="range" min="1" max="${r.max}" step="1" value="${r.patients}"
+          oninput="state.phase['${r.key}']=Number(this.value);render()"
+          style="flex:1;min-width:100px" aria-label="Patienten pro Tag und Apotheke in Phase ${r.name}">
+        <span style="font-weight:800;color:var(--petrol-dark);min-width:22px;text-align:right">${r.patients}</span>
+      </div>
+    </td>
     <td class="num">${fmtNum(r.total)}</td></tr>`).join("");
-  body += `<tr class="total"><td>Gesamt (~21 Wochen)</td><td>21</td><td>–</td><td>–</td><td class="num" style="color:var(--petrol-dark)">${fmtNum(grand)}</td></tr>`;
+  body += `<tr class="total"><td>Gesamt (~21 Wochen)</td><td>–</td><td>21</td><td>–</td><td>–</td><td class="num" style="color:var(--petrol-dark)">${fmtNum(grand)}</td></tr>`;
 
   document.getElementById("totals").innerHTML = `
     <div class="totals-head">
       <div>
         <div class="totals-title">Projekt-Hochrechnung: Konsultationen gesamt</div>
-        <div class="totals-sub">Marketing-Phasen (1b, 2, 3) folgen dem Regler „Patienten pro Tag &amp; Apotheke" oben · 2 Telemedizin-Tage/Woche (Fr + Sa)</div>
+        <div class="totals-sub">Patientenzahl je Phase direkt in der Tabelle regeln · 2 Telemedizin-Tage/Woche (Fr + Sa)</div>
       </div>
       <div class="grand">
         <div class="k">Gesamtes Projekt</div>
         <div class="v">${fmtNum(grand)}</div>
-        <div class="s">Konsultationen ≈ ${fmtNum(docHours)} Std. reine Arztzeit</div>
+        <div class="s">Konsultationen ≈ ${fmtNum(docHours)} Std. reine Arztzeit (${state.consultMin} Min./Konsultation)</div>
       </div>
-    </div>
-    <div class="slider-row" style="max-width:340px">
-      <div class="slider-head"><span class="lbl">Patienten/Tag/Apotheke in Phase 1a (ohne Marketing)</span>
-      <span class="val">${state.preMarketing}</span></div>
-      <input type="range" min="1" max="5" step="1" value="${state.preMarketing}"
-        oninput="state.preMarketing=Number(this.value);render()" aria-label="Patienten Phase 1a">
-      <div class="hint">Nur die Startphase vor dem Marketing-Hochfahren</div>
     </div>
     <div class="tablewrap">
       <table>
-        <thead><tr><th>Phase</th><th>Wochen</th><th>Apotheken</th><th>Pat./Tag/Apo</th><th>Konsultationen</th></tr></thead>
+        <thead><tr><th>Phase</th><th>Zeitraum</th><th>Wochen</th><th>Apotheken</th><th style="min-width:190px">Pat./Tag/Apo</th><th>Konsultationen</th></tr></thead>
         <tbody>${body}</tbody>
       </table>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap">
+      <button onclick="syncPhases()" style="padding:7px 14px;border-radius:8px;font-size:12.5px;font-weight:700;cursor:pointer;border:1.5px solid var(--petrol);background:#FFF;color:var(--petrol-dark)">
+        Szenario-Wert für 1b/2/3 übernehmen
+      </button>
+      <span style="font-size:11px;color:var(--ink-soft)">Setzt die Marketing-Phasen auf den Regler „Patienten pro Tag &amp; Apotheke" der Szenarien oben.</span>
     </div>`;
 }
 
